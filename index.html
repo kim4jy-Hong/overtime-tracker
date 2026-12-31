@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>야근 시간 및 보상휴가 관리기</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
+  <style>
+    body {
+      font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Helvetica Neue", "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    }
+    /* 커스텀 스크롤바 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- 상단 헤더 -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">야근 &amp; 보상휴가 관리기</h1>
+          <p class="text-[11px] sm:text-xs text-slate-500">4시간 = 반차 · 8시간 = 하루 휴가</p>
+        </div>
+      </div>
+
+      <!-- 우측 데이터 관리 버튼 -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button onclick="exportCSV()" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+          CSV
+        </button>
+        <button onclick="exportJSON()" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition" title="JSON 백업 다운로드">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
+          <span class="hidden sm:inline">백업</span>
+        </button>
+        <label class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition cursor-pointer" title="JSON 백업 복원">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M16 12l-4-4-4 4m4-4v9"/></svg>
+          <span class="hidden sm:inline">복원</span>
+          <input type="file" accept=".json" onchange="importJSON(event)" class="hidden" />
+        </label>
+        <button onclick="openResetModal()" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition" title="전체 초기화">
+          초기화
+        </button>
+      </div>
+    </div>
+
+    <!-- 탭 전환 메뉴 -->
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 flex gap-2 border-t border-slate-100 bg-white">
+      <button id="tab-btn-records" onclick="switchTab('records')" class="tab-btn relative py-3 px-4 text-sm font-semibold text-indigo-600 border-b-2 border-indigo-600 transition flex items-center gap-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+        근무 입력 &amp; 기록
+      </button>
+      <button id="tab-btn-daily" onclick="switchTab('daily')" class="tab-btn relative py-3 px-4 text-sm font-medium text-slate-500 hover:text-slate-800 border-b-2 border-transparent transition flex items-center gap-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        날짜별 총 야근시간
+        <span id="badge-pending-count" class="ml-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-100 text-amber-700 hidden">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 메인 콘텐츠 -->
+  <main class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-6">
+
+    <!-- ==================== 탭 1: 근무 입력 & 기록 ==================== -->
+    <section id="tab-records" class="space-y-6">
+
+      <!-- 상단 요약 카드 4개 -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <!-- 누적 총 야근시간 -->
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium text-slate-500">누적 총 야근시간</span>
+            <span class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </span>
+          </div>
+          <p id="summary-total-time" class="text-xl sm:text-2xl font-bold text-slate-900">0시간</p>
+          <p id="summary-total-count" class="text-xs text-slate-500 mt-1">총 0건 기록됨</p>
+        </div>
+
+        <!-- 사용 가능 보상휴가 -->
+        <div class="bg-gradient-to-br from-indigo-600 to-indigo-700 text-white rounded-2xl p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium text-indigo-100">보상휴가 환산 (전체)</span>
+            <span class="w-7 h-7 rounded-lg bg-white/15 text-white flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+            </span>
+          </div>
+          <p id="summary-leave-main" class="text-lg sm:text-xl font-bold leading-snug">0일 0반차</p>
+          <p id="summary-leave-remain" class="text-xs text-indigo-100 mt-1">잔여 0분</p>
+        </div>
+
+        <!-- 결재 완료 -->
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium text-slate-500">결재 완료</span>
+            <span class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <form id="record-form" onsubmit="handleFormSubmit(event)" class="p-5 space-y-5">
+          <input type="hidden" id="edit-id" value="" />
+          <input type="hidden" id="input-date" required />
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <!-- 왼쪽: 인터랙티브 월간 달력 -->
+            <div class="lg:col-span-5 bg-slate-50 border border-slate-200/80 rounded-2xl p-4">
+              <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="changeCalendarMonth(-1)" class="w-7 h-7 flex items-center justify-center rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 transition" title="이전 달">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                  </button>
+                  <button type="button" onclick="changeCalendarMonth(1)" class="w-7 h-7 flex items-center justify-center rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 transition" title="다음 달">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                  </button>
+                </div>
+                <span id="calendar-month-label" class="text-sm font-bold text-slate-800">2026년 12월</span>
+                <button type="button" onclick="goCalendarToday()" class="px-2.5 py-1 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition">오늘</button>
+              </div>
+
+              <!-- 요일 헤더 -->
+              <div class="grid grid-cols-7 text-center text-[11px] font-semibold text-slate-400 mb-1.5">
+                <div class="text-rose-400">일</div>
+                <div>월</div>
+                <div>화</div>
+                <div>수</div>
+                <div>목</div>
+                <div>금</div>
+                <div class="text-sky-500">토</div>
+              </div>
+
+              <!-- 날짜 그리드 -->
+              <div id="calendar-grid" class="grid grid-cols-7 gap-1">
+                <!-- JS 렌더링 -->
+              </div>
+
+              <div class="mt-3 pt-2.5 border-t border-slate-200/70 flex items-center justify-between text-[11px] text-slate-500">
+                <div class="flex items-center gap-3">
+                  <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>결재 완료</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>미결재</span>
+                </div>
+                <span>선택: <strong id="selected-date-label" class="text-indigo-600"></strong></span>
+              </div>
+            </div>
+
+            <!-- 오른쪽: 시간/상태/메모 입력 필드 -->
+            <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- 시작 시간 -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">시작 시간</label>
+                <input type="time" id="input-start" value="18:30" required oninput="updateLivePreview()" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition" />
+              </div>
+
+              <!-- 종료 시간 -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">종료 시간</label>
+                <input type="time" id="input-end" value="21:30" required oninput="updateLivePreview()" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition" />
+              </div>
+
+              <!-- 결재 상태 -->
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">결재 상태</label>
+                <select id="input-status" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                  <option value="pending">미결재</option>
+                  <option value="approved">결재 완료</option>
+                </select>
+              </div>
+
+              <!-- 메모 -->
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-semibold text-slate-600 mb-1.5">메모 (선택)</label>
+                <input type="text" id="input-memo" placeholder="예: 월말 결산, 배포 대응" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition" />
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <p id="live-overnight-note" class="text-xs text-slate-500 flex items-center gap-1.5">
+              <span>기본값 18:30 ~ 21:30 = 3시간 (보상휴가 75% 반차분)</span>
+            </p>
+            <div class="flex items-center gap-2 ml-auto">
+              <button type="button" id="btn-cancel-edit" onclick="cancelEdit()" class="hidden px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+                취소
+              </button>
+              <button type="submit" id="btn-submit" class="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                <span>기록 저장</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- 기록 목록 테이블 -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+          <h2 class="text-base font-bold text-slate-900">전체 야근 기록 목록</h2>
+          <span id="records-table-count" class="text-xs font-medium text-slate-500">0건</span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase">
+                <th class="py-3 px-4">날짜</th>
+                <th class="py-3 px-4">근무 시간대</th>
+                <th class="py-3 px-4">인정 시간</th>
+                <th class="py-3 px-4 hidden md:table-cell">휴가 기여도</th>
+                <th class="py-3 px-4 hidden sm:table-cell">메모</th>
+                <th class="py-3 px-4">결재 상태</th>
+                <th class="py-3 px-4 text-right">관리</th>
+              </tr>
+            </thead>
+            <tbody id="records-tbody" class="divide-y divide-slate-100 text-sm">
+              <!-- JS 렌더링 -->
+            </tbody>
+          </table>
+        </div>
+        <div id="records-empty" class="hidden py-12 text-center">
+          <p class="text-slate-400 text-sm">등록된 야근 기록이 없습니다. 위 폼에서 첫 기록을 추가해보세요.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 탭 2: 날짜별 총 야근시간 ==================== -->
+    <section id="tab-daily" class="hidden space-y-6">
+
+      <!-- 필터 바 -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-2">
+            <label for="filter-month" class="text-xs font-semibold text-slate-600">월별 필터</label>
+            <select id="filter-month" onchange="renderDailyTab()" class="px-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="all">전체 기간</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="filter-status" class="text-xs font-semibold text-slate-600">결재 상태</label>
+            <select id="filter-status" onchange="renderDailyTab()" class="px-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="all">전체 보기</option>
+              <option value="pending">미결재 포함만</option>
+              <option value="approved">결재 완료만</option>
+            </select>
+          </div>
+        </div>
+        <p class="text-xs text-slate-500">기준: <strong class="text-slate-700">4시간 = 반차</strong> / <strong class="text-slate-700">8시간 = 하루 휴가</strong></p>
+      </div>
+
+      <!-- 선택한 기간 총 누적 & 보상휴가 시각화 카드 -->
+      <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <span id="daily-summary-label" class="inline-block px-2.5 py-0.5 text-xs font-semibold rounded-full bg-indigo-50 text-indigo-700 mb-2">전체 기간 누적</span>
+            <h2 class="text-2xl sm:text-3xl font-bold text-slate-900">
+              총 <span id="daily-total-hours" class="text-indigo-600">0시간</span>
+            </h2>
+            <p id="daily-leave-text" class="text-sm sm:text-base text-slate-700 mt-1 font-medium">
+              하루 휴가 0일 + 반차 0회 + 잔여 0분
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <div class="px-4 py-2.5 rounded-xl bg-indigo-50 border border-indigo-100 text-center min-w-[92px]">
+              <p class="text-[11px] font-medium text-indigo-600">하루 휴가 (8h)</p>
+              <p id="daily-card-full" class="text-xl font-bold text-indigo-700">0일</p>
+            </div>
+            <div class="px-4 py-2.5 rounded-xl bg-sky-50 border border-sky-100 text-center min-w-[92px]">
+              <p class="text-[11px] font-medium text-sky-600">반차 (4h)</p>
+              <p id="daily-card-half" class="text-xl font-bold text-sky-700">0회</p>
+            </div>
+            <div class="px-4 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-center min-w-[92px]">
+              <p class="text-[11px] font-medium text-slate-600">잔여 시간</p>
+              <p id="daily-card-rem" class="text-xl font-bold text-slate-800">0분</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 프로그레스 바 (다음 반차 4h / 다음 하루 휴가 8h) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+          <!-- 다음 반차(4h)까지 -->
+          <div>
+            <div class="flex justify-between text-xs font-medium mb-1.5">
+              <span class="text-slate-600">다음 <strong class="text-sky-700">반차(4시간)</strong>까지 진행률</span>
+              <span id="prog-half-label" class="text-sky-700 font-semibold">0분 / 4시간</span>
+            </div>
+            <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+              <div id="prog-half-bar" class="h-full bg-sky-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <p id="prog-half-remain" class="text-[11px] text-slate-500 mt-1">다음 반차까지 4시간 0분 남음</p>
+          </div>
+
+          <!-- 다음 하루 휴가(8h)까지 -->
+          <div>
+            <div class="flex justify-between text-xs font-medium mb-1.5">
+              <span class="text-slate-600">다음 <strong class="text-indigo-700">하루 휴가(8시간)</strong>까지 진행률</span>
+              <span id="prog-full-label" class="text-indigo-700 font-semibold">0분 / 8시간</span>
+            </div>
+            <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+              <div id="prog-full-bar" class="h-full bg-indigo-600 rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <p id="prog-full-remain" class="text-[11px] text-slate-500 mt-1">다음 하루 휴가까지 8시간 0분 남음</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 날짜별 그룹 테이블 -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+          <h2 class="text-base font-bold text-slate-900">날짜별 총 야근시간 및 결재 현황</h2>
+          <span id="daily-table-count" class="text-xs font-medium text-slate-500">0일</span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase">
+                <th class="py-3 px-4">날짜</th>
+                <th class="py-3 px-4">건수</th>
+                <th class="py-3 px-4">총 야근시간</th>
+                <th class="py-3 px-4">보상휴가 환산 (4h/8h)</th>
+                <th class="py-3 px-4">결재 여부</th>
+                <th class="py-3 px-4 text-right">결재 처리</th>
+              </tr>
+            </thead>
+            <tbody id="daily-tbody" class="divide-y divide-slate-100 text-sm">
+              <!-- JS 렌더링 -->
+            </tbody>
+          </table>
+        </div>
+        <div id="daily-empty" class="hidden py-12 text-center">
+          <p class="text-slate-400 text-sm">조건에 맞는 날짜별 기록이 없습니다.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 푸터 -->
+  <footer class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-4 text-center text-xs text-slate-400">
+    모든 데이터는 현재 브라우저(localStorage)에 자동 저장됩니다. 정기적으로 상단의 '백업' 버튼으로 JSON 파일을 저장해두세요.
+  </footer>
+
+  <!-- ==================== 결재 확인 모달 ==================== -->
+  <div id="approval-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden animate-fade-in">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="modal-title" class="text-base font-bold text-slate-900">결재 완료 확인</h3>
+        <button onclick="closeApprovalModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p id="modal-message" class="text-sm text-slate-700 leading-relaxed">
+          해당 야근 건을 결재 완료 처리하시겠습니까?
+        </p>
+
+        <div id="modal-approval-fields" class="space-y-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200/70">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">결재 완료일</label>
+            <input type="date" id="modal-approval-date" class="w-full px-3 py-1.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">결재 메모 (선택)</label>
+            <input type="text" id="modal-approval-note" placeholder="예: 팀장님 전자결재 완료" class="w-full px-3 py-1.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+      </div>
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+        <button onclick="closeApprovalModal()" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-200 rounded-xl transition">취소</button>
+        <button id="modal-confirm-btn" onclick="confirmApprovalAction()" class="px-4 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm transition">
+          결재 완료 처리
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 초기화 확인 모달 ==================== -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full p-5 space-y-4">
+      <h3 class="text-base font-bold text-slate-900">데이터 초기화</h3>
+      <p class="text-sm text-slate-600">저장된 모든 야근 기록이 삭제됩니다. 필요한 경우 먼저 상단의 <strong>백업</strong> 버튼으로 저장해주세요.</p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeResetModal()" class="px-3.5 py-2 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl">취소</button>
+        <button onclick="resetWithSamples()" class="px-3.5 py-2 text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl">예시 데이터로 복원</button>
+        <button onclick="clearAllRecords()" class="px-3.5 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl">전체 삭제</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-medium shadow-lg transition"></div>
+
+  <script>
+    const STORAGE_KEY = 'overtime_reward_tracker_v1';
+    let records = [];
+    let modalContext = null; // { type: 'single' | 'date', id?: string, date?: string, targetStatus: 'approved' | 'pending' }
+    let calYear = new Date().getFullYear();
+    let calMonth = new Date().getMonth(); // 0-based
+
+    // 오늘 날짜 YYYY-MM-DD
+    function getTodayStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    // 기본 예시 데이터 (18:30~21:30 = 3시간 기준)
+    function getSampleRecords() {
+      return [
+        {
+          id: 'sample-1',
+          date: '2026-12-23',
+          start: '18:30',
+          end: '21:30',
+          minutes: 180,
+          memo: '연말 시스템 점검 야근 (예시)',
+          status: 'approved',
+          approvedAt: '2026-12-24',
+          approvalNote: '전자결재 완료'
+        },
+        {
+          id: 'sample-2',
+          date: '2026-12-28',
+          start: '18:30',
+          end: '21:30',
+          minutes: 180,
+          memo: '신규 기능 배포 대응 (예시)',
+          status: 'pending',
+          approvedAt: '',
+          approvalNote: ''
+        },
+        {
+          id: 'sample-3',
+          date: '2026-12-29',
+          start: '18:30',
+          end: '21:30',
+          minutes: 180,
+          memo: '월말 정산 자료 작성 (예시)',
+          status: 'pending',
+          approvedAt: '',
+          approvalNote: ''
+        }
+      ];
+    }
+
+    // 데이터 불러오기 / 저장
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          records = JSON.parse(raw);
+        } else {
+          records = getSampleRecords();
+          saveData();
+        }
+      } catch (e) {
+        records = getSampleRecords();
+      }
+    }
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    }
+
+    // 시간(HH:MM) -> 분 변환 및 야근 인정시간(분) 계산
+    function calculateOvertimeMinutes(startStr, endStr) {
+      if (!startStr || !endStr) return { minutes: 0, isOvernight: false };
+      const [sh, sm] = startStr.split(':').map(Number);
+      const [eh, em] = endStr.split(':').map(Number);
+      let startM = sh * 60 + sm;
+      let endM = eh * 60 + em;
+      let isOvernight = false;
+
+      if (endM < startM) {
+        endM += 24 * 60; // 자정 넘긴 근무 처리
+        isOvernight = true;
+      }
+
+      const net = Math.max(0, endM - startM);
+      return { minutes: net, isOvernight };
+    }
+
+    // 분 -> "X시간 Y분" 포맷
+    function formatMinutes(totalMin) {
+      const m = Math.max(0, Math.round(totalMin));
+      const h = Math.floor(m / 60);
+      const r = m % 60;
+      if (h === 0) return `${r}분`;
+      if (r === 0) return `${h}시간`;
+      return `${h}시간 ${r}분`;
+    }
+
+    // 보상휴가 환산 (8시간=480분 하루 휴가, 4시간=240분 반차)
+    function convertToLeave(totalMin) {
+      const fullDays = Math.floor(totalMin / 480);
+      const afterFull = totalMin % 480;
+      const halfDays = Math.floor(afterFull / 240);
+      const remainMin = afterFull % 240;
+      return { fullDays, halfDays, remainMin };
+    }
+
+    function formatLeaveSummary(totalMin) {
+      const { fullDays, halfDays, remainMin } = convertToLeave(totalMin);
+      const parts = [];
+      if (fullDays > 0) parts.push(`하루 휴가 ${fullDays}일`);
+      if (halfDays > 0) parts.push(`반차 ${halfDays}회`);
+      if (remainMin > 0 || parts.length === 0) parts.push(`잔여 ${formatMinutes(remainMin)}`);
+      return parts.join(' + ');
+    }
+
+    // 실시간 입력 미리보기 업데이트
+    function updateLivePreview() {
+      const start = document.getElementById('input-start').value;
+      const end = document.getElementById('input-end').value;
+      const { minutes, isOvernight } = calculateOvertimeMinutes(start, end);
+
+      document.getElementById('live-duration-preview').textContent = formatMinutes(minutes);
+      const pctHalf = Math.round((minutes / 240) * 100);
+      const noteEl = document.getElementById('live-overnight-note');
+      if (isOvernight) {
+        noteEl.innerHTML = `<span class="text-indigo-600 font-semibold">익일 근무 자동 적용</span> · 반차(4h) 대비 ${pctHalf}%`;
+      } else {
+        noteEl.textContent = `${start} ~ ${end} = ${formatMinutes(minutes)} (반차 4h 대비 ${pctHalf}%)`;
+      }
+    }
+
+    // 인터랙티브 달력 렌더링 및 선택
+    function selectCalendarDate(dateStr) {
+      document.getElementById('input-date').value = dateStr;
+      document.getElementById('selected-date-label').textContent = dateStr;
+      const [y, m] = dateStr.split('-').map(Number);
+      if (y && m) {
+        calYear = y;
+        calMonth = m - 1;
+      }
+      renderCalendar();
+    }
+
+    function changeCalendarMonth(delta) {
+      calMonth += delta;
+      if (calMonth < 0) {
+        calMonth = 11;
+        calYear -= 1;
+      } else if (calMonth > 11) {
+        calMonth = 0;
+        calYear += 1;
+      }
+      renderCalendar();
+    }
+
+    function goCalendarToday() {
+      selectCalendarDate(getTodayStr());
+    }
+
+    function renderCalendar() {
+      const grid = document.getElementById('calendar-grid');
+      if (!grid) return;
+
+      document.getElementById('calendar-month-label').textContent = `${calYear}년 ${calMonth + 1}월`;
+      const selectedDate = document.getElementById('input-date').value;
+      const todayStr = getTodayStr();
+      document.getElementById('selected-date-label').textContent = selectedDate || '-';
+
+      // 날짜별 기록 상태 집계 (점 표시용)
+      const statusMap = {};
+      records.forEach(r => {
+        if (!statusMap[r.date]) statusMap[r.date] = { approved: 0, pending: 0 };
+        if (r.status === 'approved') statusMap[r.date].approved++;
+        else statusMap[r.date].pending++;
+      });
+
+      const firstDay = new Date(calYear, calMonth, 1).getDay();
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+
+      let html = '';
+      for (let i = 0; i < firstDay; i++) {
+        html += `<div class="h-9"></div>`;
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const mm = String(calMonth + 1).padStart(2, '0');
+        const dd = String(d).padStart(2, '0');
+        const dateStr = `${calYear}-${mm}-${dd}`;
+        const isSelected = dateStr === selectedDate;
+        const isToday = dateStr === todayStr;
+        const st = statusMap[dateStr];
+
+        let dots = '';
+        if (st) {
+          dots = `<div class="flex items-center justify-center gap-0.5 mt-0.5">
+            ${st.approved > 0 ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-emerald-300' : 'bg-emerald-500'}"></span>` : ''}
+            ${st.pending > 0 ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-amber-300' : 'bg-amber-500'}"></span>` : ''}
+          </div>`;
+        } else {
+          dots = `<div class="h-1.5 mt-0.5"></div>`;
+        }
+
+        const btnClass = isSelected
+          ? 'bg-indigo-600 text-white font-bold shadow-sm'
+          : isToday
+          ? 'bg-indigo-50 text-indigo-700 font-bold border border-indigo-200 hover:bg-indigo-100'
+          : 'bg-white text-slate-700 border border-transparent hover:border-slate-200 hover:bg-slate-100';
+
+        html += `
+          <button type="button" onclick="selectCalendarDate('${dateStr}')" class="h-10 rounded-xl flex flex-col items-center justify-center text-xs transition ${btnClass}">
+            <span class="leading-none">${d}</span>
+            ${dots}
+          </button>
+        `;
+      }
+
+      grid.innerHTML = html;
+    }
+
+    // 폼 제출 (추가 / 수정)
+    function handleFormSubmit(e) {
+      e.preventDefault();
+      const editId = document.getElementById('edit-id').value;
+      const date = document.getElementById('input-date').value;
+      const start = document.getElementById('input-start').value;
+      const end = document.getElementById('input-end').value;
+      const status = document.getElementById('input-status').value;
+      const memo = document.getElementById('input-memo').value.trim();
+
+      const { minutes } = calculateOvertimeMinutes(start, end);
+      if (minutes <= 0) {
+        showToast('인정 야근시간이 0분 이하입니다. 시간을 다시 확인해주세요.', 'warn');
+        return;
+      }
+
+      if (editId) {
+        const idx = records.findIndex(r => r.id === editId);
+        if (idx !== -1) {
+          records[idx] = {
+            ...records[idx],
+            date,
+            start,
+            end,
+            minutes,
+            status,
+            memo,
+            approvedAt: status === 'approved' ? (records[idx].approvedAt || getTodayStr()) : ''
+          };
+          showToast('야근 기록이 수정되었습니다.');
+        }
+        cancelEdit();
+      } else {
+        const newRecord = {
+          id: 'rec-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          date,
+          start,
+          end,
+          minutes,
+          memo,
+          status,
+          approvedAt: status === 'approved' ? getTodayStr() : '',
+          approvalNote: ''
+        };
+        records.push(newRecord);
+        document.getElementById('input-memo').value = '';
+        showToast(`${date} (${formatMinutes(minutes)}) 기록이 저장되었습니다.`);
+      }
+
+      saveData();
+      renderAll();
+    }
+
+    // 수정 모드 진입 / 취소
+    function startEdit(id) {
+      const r = records.find(item => item.id === id);
+      if (!r) return;
+      document.getElementById('edit-id').value = r.id;
+      selectCalendarDate(r.date);
+      document.getElementById('input-start').value = r.start;
+      document.getElementById('input-end').value = r.end;
+      document.getElementById('input-status').value = r.status;
+      document.getElementById('input-memo').value = r.memo || '';
+
+      document.getElementById('form-title').textContent = '야근 기록 수정';
+      document.getElementById('btn-submit').querySelector('span').textContent = '수정 완료';
+      document.getElementById('btn-cancel-edit').classList.remove('hidden');
+      updateLivePreview();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function cancelEdit() {
+      document.getElementById('edit-id').value = '';
+      selectCalendarDate(getTodayStr());
+      document.getElementById('input-start').value = '18:30';
+      document.getElementById('input-end').value = '21:30';
+      document.getElementById('input-status').value = 'pending';
+      document.getElementById('input-memo').value = '';
+      document.getElementById('form-title').textContent = '야근 기록 추가';
+      document.getElementById('btn-submit').querySelector('span').textContent = '기록 저장';
+      document.getElementById('btn-cancel-edit').classList.add('hidden');
+      updateLivePreview();
+    }
+
+    // 삭제
+    function deleteRecord(id) {
+      records = records.filter(r => r.id !== id);
+      saveData();
+      renderAll();
+      showToast('기록이 삭제되었습니다.');
+    }
+
+    // 결재 확인 모달 열기 (개별)
+    function openSingleApprovalModal(id) {
+      const r = records.find(item => item.id === id);
+      if (!r) return;
+      const targetStatus = r.status === 'approved' ? 'pending' : 'approved';
+      modalContext = { type: 'single', id, targetStatus };
+
+      const modal = document.getElementById('approval-modal');
+      const title = document.getElementById('modal-title');
+      const msg = document.getElementById('modal-message');
+      const fields = document.getElementById('modal-approval-fields');
+      const confirmBtn = document.getElementById('modal-confirm-btn');
+
+      if (targetStatus === 'approved') {
+        title.textContent = '결재 완료 확인';
+        msg.innerHTML = `<strong class="text-slate-900">${r.date}</strong> (<strong class="text-indigo-600">${formatMinutes(r.minutes)}</strong>) 야근 건을 <strong>결재 완료</strong> 처리하시겠습니까?`;
+        fields.classList.remove('hidden');
+        document.getElementById('modal-approval-date').value = getTodayStr();
+        document.getElementById('modal-approval-note').value = r.approvalNote || '';
+        confirmBtn.textContent = '결재 완료 처리';
+        confirmBtn.className = 'px-4 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm transition';
+      } else {
+        title.textContent = '미결재로 변경 확인';
+        msg.innerHTML = `<strong class="text-slate-900">${r.date}</strong> (${formatMinutes(r.minutes)}) 건의 결재 완료 상태를 <strong>미결재</strong>로 되돌리시겠습니까?`;
+        fields.classList.add('hidden');
+        confirmBtn.textContent = '미결재로 변경';
+        confirmBtn.className = 'px-4 py-2 text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-xl shadow-sm transition';
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    // 결재 확인 모달 열기 (날짜별 일괄)
+    function openDateApprovalModal(dateStr, totalMin, allApproved) {
+      const targetStatus = allApproved ? 'pending' : 'approved';
+      modalContext = { type: 'date', date: dateStr, targetStatus };
+
+      const modal = document.getElementById('approval-modal');
+      const title = document.getElementById('modal-title');
+      const msg = document.getElementById('modal-message');
+      const fields = document.getElementById('modal-approval-fields');
+      const confirmBtn = document.getElementById('modal-confirm-btn');
+
+      if (targetStatus === 'approved') {
+        title.textContent = '날짜별 일괄 결재 확인';
+        msg.innerHTML = `<strong class="text-slate-900">${dateStr}</strong> 총 <strong class="text-indigo-600">${formatMinutes(totalMin)}</strong> 야근 건을 모두 <strong>결재 완료</strong> 처리하시겠습니까?`;
+        fields.classList.remove('hidden');
+        document.getElementById('modal-approval-date').value = getTodayStr();
+        document.getElementById('modal-approval-note').value = '';
+        confirmBtn.textContent = '일괄 결재 완료';
+        confirmBtn.className = 'px-4 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm transition';
+      } else {
+        title.textContent = '날짜별 미결재 변경 확인';
+        msg.innerHTML = `<strong class="text-slate-900">${dateStr}</strong> (${formatMinutes(totalMin)}) 건을 모두 <strong>미결재</strong>로 되돌리시겠습니까?`;
+        fields.classList.add('hidden');
+        confirmBtn.textContent = '모두 미결재로 변경';
+        confirmBtn.className = 'px-4 py-2 text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-xl shadow-sm transition';
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeApprovalModal() {
+      const modal = document.getElementById('approval-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      modalContext = null;
+    }
+
+    function confirmApprovalAction() {
+      if (!modalContext) return;
+      const targetStatus = modalContext.targetStatus;
+      const approvalDate = document.getElementById('modal-approval-date').value || getTodayStr();
+      const approvalNote = document.getElementById('modal-approval-note').value.trim();
+
+      if (modalContext.type === 'single') {
+        const idx = records.findIndex(r => r.id === modalContext.id);
+        if (idx !== -1) {
+          records[idx].status = targetStatus;
+          if (targetStatus === 'approved') {
+            records[idx].approvedAt = approvalDate;
+            records[idx].approvalNote = approvalNote;
+          } else {
+            records[idx].approvedAt = '';
+          }
+        }
+      } else if (modalContext.type === 'date') {
+        records.forEach(r => {
+          if (r.date === modalContext.date) {
+            r.status = targetStatus;
+            if (targetStatus === 'approved') {
+              r.approvedAt = approvalDate;
+              if (approvalNote) r.approvalNote = approvalNote;
+            } else {
+              r.approvedAt = '';
+            }
+          }
+        });
+      }
+
+      saveData();
+      closeApprovalModal();
+      renderAll();
+      showToast(targetStatus === 'approved' ? '결재 완료 처리되었습니다.' : '미결재 상태로 변경되었습니다.');
+    }
+
+    // 탭 전환
+    function switchTab(tab) {
+      const recSec = document.getElementById('tab-records');
+      const dailySec = document.getElementById('tab-daily');
+      const recBtn = document.getElementById('tab-btn-records');
+      const dailyBtn = document.getElementById('tab-btn-daily');
+
+      if (tab === 'records') {
+        recSec.classList.remove('hidden');
+        dailySec.classList.add('hidden');
+        recBtn.className = 'tab-btn relative py-3 px-4 text-sm font-semibold text-indigo-600 border-b-2 border-indigo-600 transition flex items-center gap-2';
+        dailyBtn.className = 'tab-btn relative py-3 px-4 text-sm font-medium text-slate-500 hover:text-slate-800 border-b-2 border-transparent transition flex items-center gap-2';
+      } else {
+        recSec.classList.add('hidden');
+        dailySec.classList.remove('hidden');
+        dailyBtn.className = 'tab-btn relative py-3 px-4 text-sm font-semibold text-indigo-600 border-b-2 border-indigo-600 transition flex items-center gap-2';
+        recBtn.className = 'tab-btn relative py-3 px-4 text-sm font-medium text-slate-500 hover:text-slate-800 border-b-2 border-transparent transition flex items-center gap-2';
+        renderDailyTab();
+      }
+    }
+
+    // 전체 렌더링
+    function renderAll() {
+      renderCalendar();
+      renderSummaryAndRecords();
+      updateMonthFilterOptions();
+      renderDailyTab();
+    }
+
+    // 탭 1: 요약 카드 & 목록 테이블 렌더링
+    function renderSummaryAndRecords() {
+      const totalMin = records.reduce((s, r) => s + r.minutes, 0);
+      const approved = records.filter(r => r.status === 'approved');
+      const pending = records.filter(r => r.status !== 'approved');
+      const approvedMin = approved.reduce((s, r) => s + r.minutes, 0);
+      const pendingMin = pending.reduce((s, r) => s + r.minutes, 0);
+
+      document.getElementById('summary-total-time').textContent = formatMinutes(totalMin);
+      document.getElementById('summary-total-count').textContent = `총 ${records.length}건 기록됨`;
+
+      const lv = convertToLeave(totalMin);
+      document.getElementById('summary-leave-main').textContent = `하루 휴가 ${lv.fullDays}일 · 반차 ${lv.halfDays}회`;
+      document.getElementById('summary-leave-remain').textContent = `잔여 ${formatMinutes(lv.remainMin)}`;
+
+      document.getElementById('summary-approved-time').textContent = formatMinutes(approvedMin);
+      document.getElementById('summary-approved-count').textContent = `${approved.length}건 결재 완료`;
+
+      document.getElementById('summary-pending-time').textContent = formatMinutes(pendingMin);
+      document.getElementById('summary-pending-count').textContent = `${pending.length}건 확인 필요`;
+
+      // 탭 배지 업데이트
+      const badge = document.getElementById('badge-pending-count');
+      if (pending.length > 0) {
+        badge.textContent = pending.length;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      // 목록 정렬 (최신 날짜 우선)
+      const sorted = [...records].sort((a, b) => b.date.localeCompare(a.date) || b.start.localeCompare(a.start));
+      document.getElementById('records-table-count').textContent = `${sorted.length}건`;
+
+      const tbody = document.getElementById('records-tbody');
+      const emptyEl = document.getElementById('records-empty');
+
+      if (sorted.length === 0) {
+        tbody.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+      emptyEl.classList.add('hidden');
+
+      tbody.innerHTML = sorted.map(r => {
+        const isApproved = r.status === 'approved';
+        const pctHalf = Math.round((r.minutes / 240) * 100);
+        const pctFull = Math.round((r.minutes / 480) * 100);
+        const statusBadge = isApproved
+          ? `<button onclick="openSingleApprovalModal('${r.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition" title="클릭하여 상태 변경">
+               <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>결재 완료
+             </button>
+             ${r.approvedAt ? `<div class="text-[10px] text-slate-400 mt-0.5 pl-1">${r.approvedAt}</div>` : ''}`
+          : `<button onclick="openSingleApprovalModal('${r.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition" title="클릭하여 결재 확인">
+               <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>결재 확인
+             </button>`;
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-3 px-4 font-semibold text-slate-800 whitespace-nowrap">${r.date}</td>
+            <td class="py-3 px-4 text-slate-600 whitespace-nowrap">
+              ${r.start} ~ ${r.end}
+            </td>
+            <td class="py-3 px-4 font-bold text-indigo-600 whitespace-nowrap">${formatMinutes(r.minutes)}</td>
+            <td class="py-3 px-4 hidden md:table-cell text-xs text-slate-500 whitespace-nowrap">
+              반차 ${pctHalf}% <span class="text-slate-300">|</span> 휴가 ${pctFull}%
+            </td>
+            <td class="py-3 px-4 hidden sm:table-cell text-slate-600 max-w-[200px] truncate" title="${r.memo || ''}">
+              ${r.memo || '<span class="text-slate-300">-</span>'}
+            </td>
+            <td class="py-3 px-4 whitespace-nowrap">${statusBadge}</td>
+            <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">
+              <button onclick="startEdit('${r.id}')" class="px-2 py-1 text-xs font-medium text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition">수정</button>
+              <button onclick="deleteRecord('${r.id}')" class="px-2 py-1 text-xs font-medium text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">삭제</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // 월별 필터 옵션 갱신
+    function updateMonthFilterOptions() {
+      const sel = document.getElementById('filter-month');
+      const currentVal = sel.value || 'all';
+      const months = Array.from(new Set(records.map(r => r.date.slice(0, 7)))).sort((a, b) => b.localeCompare(a));
+
+      sel.innerHTML = `<option value="all">전체 기간</option>` + months.map(m => `<option value="${m}">${m}</option>`).join('');
+      if (months.includes(currentVal) || currentVal === 'all') {
+        sel.value = currentVal;
+      } else {
+        sel.value = 'all';
+      }
+    }
+
+    // 탭 2: 날짜별 총 야근시간 렌더링
+    function renderDailyTab() {
+      const monthFilter = document.getElementById('filter-month').value;
+      const statusFilter = document.getElementById('filter-status').value;
+
+      // 날짜별 그룹화
+      const map = new Map();
+      records.forEach(r => {
+        if (monthFilter !== 'all' && !r.date.startsWith(monthFilter)) return;
+        if (!map.has(r.date)) {
+          map.set(r.date, { date: r.date, items: [], totalMin: 0, approvedCount: 0, pendingCount: 0 });
+        }
+        const g = map.get(r.date);
+        g.items.push(r);
+        g.totalMin += r.minutes;
+        if (r.status === 'approved') g.approvedCount++;
+        else g.pendingCount++;
+      });
+
+      let groups = Array.from(map.values()).sort((a, b) => b.date.localeCompare(a.date));
+
+      if (statusFilter === 'pending') {
+        groups = groups.filter(g => g.pendingCount > 0);
+      } else if (statusFilter === 'approved') {
+        groups = groups.filter(g => g.pendingCount === 0);
+      }
+
+      // 선택 기간 누적 통계
+      const grandTotalMin = groups.reduce((s, g) => s + g.totalMin, 0);
+      const lv = convertToLeave(grandTotalMin);
+
+      document.getElementById('daily-summary-label').textContent =
+        (monthFilter === 'all' ? '전체 기간' : `${monthFilter}월`) +
+        (statusFilter === 'pending' ? ' · 미결재 포함' : statusFilter === 'approved' ? ' · 결재 완료' : ' 누적');
+
+      document.getElementById('daily-total-hours').textContent = formatMinutes(grandTotalMin);
+      document.getElementById('daily-leave-text').textContent =
+        `총 ${formatMinutes(grandTotalMin)} → ${formatLeaveSummary(grandTotalMin)}`;
+
+      document.getElementById('daily-card-full').textContent = `${lv.fullDays}일`;
+      document.getElementById('daily-card-half').textContent = `${lv.halfDays}회`;
+      document.getElementById('daily-card-rem').textContent = formatMinutes(lv.remainMin);
+
+      // 프로그레스 바 계산 (다음 반차 240분 / 다음 하루 휴가 480분)
+      const modHalf = grandTotalMin % 240;
+      const pctHalf = Math.min(100, Math.round((modHalf / 240) * 100));
+      document.getElementById('prog-half-label').textContent = `${formatMinutes(modHalf)} / 4시간`;
+      document.getElementById('prog-half-bar').style.width = `${pctHalf}%`;
+      document.getElementById('prog-half-remain').textContent =
+        grandTotalMin > 0 && modHalf === 0
+          ? '반차(4시간) 기준을 정확히 달성했습니다!'
+          : `다음 반차까지 ${formatMinutes(240 - modHalf)} 남음`;
+
+      const modFull = grandTotalMin % 480;
+      const pctFull = Math.min(100, Math.round((modFull / 480) * 100));
+      document.getElementById('prog-full-label').textContent = `${formatMinutes(modFull)} / 8시간`;
+      document.getElementById('prog-full-bar').style.width = `${pctFull}%`;
+      document.getElementById('prog-full-remain').textContent =
+        grandTotalMin > 0 && modFull === 0
+          ? '하루 휴가(8시간) 기준을 정확히 달성했습니다!'
+          : `다음 하루 휴가까지 ${formatMinutes(480 - modFull)} 남음`;
+
+      // 테이블 렌더링
+      document.getElementById('daily-table-count').textContent = `${groups.length}일`;
+      const tbody = document.getElementById('daily-tbody');
+      const emptyEl = document.getElementById('daily-empty');
+
+      if (groups.length === 0) {
+        tbody.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+      emptyEl.classList.add('hidden');
+
+      tbody.innerHTML = groups.map(g => {
+        const allApproved = g.pendingCount === 0;
+        const someApproved = g.approvedCount > 0 && g.pendingCount > 0;
+        const badge = allApproved
+          ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+               <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>결재 완료
+             </span>`
+          : someApproved
+          ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+               <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>일부 미결재 (${g.pendingCount}건)
+             </span>`
+          : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+               <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>미결재
+             </span>`;
+
+        const actionBtn = allApproved
+          ? `<button onclick="openDateApprovalModal('${g.date}', ${g.totalMin}, true)" class="px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition">미결재 변경</button>`
+          : `<button onclick="openDateApprovalModal('${g.date}', ${g.totalMin}, false)" class="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-xs transition">결재 확인</button>`;
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-3 px-4 font-semibold text-slate-900 whitespace-nowrap">${g.date}</td>
+            <td class="py-3 px-4 text-slate-600 whitespace-nowrap">${g.items.length}건</td>
+            <td class="py-3 px-4 font-bold text-indigo-600 whitespace-nowrap">${formatMinutes(g.totalMin)}</td>
+            <td class="py-3 px-4 text-xs font-medium text-slate-700 whitespace-nowrap">${formatLeaveSummary(g.totalMin)}</td>
+            <td class="py-3 px-4 whitespace-nowrap">${badge}</td>
+            <td class="py-3 px-4 text-right whitespace-nowrap">${actionBtn}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // 백업(JSON) / 복원(JSON) / CSV 다운로드
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(records, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `야근기록_백업_${getTodayStr()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON 백업 파일을 다운로드했습니다.');
+    }
+
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed)) throw new Error('Invalid format');
+          records = parsed;
+          saveData();
+          renderAll();
+          showToast('백업 데이터를 성공적으로 복원했습니다.');
+        } catch (err) {
+          showToast('올바른 JSON 백업 파일이 아닙니다.', 'warn');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function exportCSV() {
+      const headers = ['날짜', '시작시간', '종료시간', '인정시간(분)', '인정시간', '결재상태', '결재일', '메모'];
+      const rows = records.map(r => [
+        r.date,
+        r.start,
+        r.end,
+        r.minutes,
+        formatMinutes(r.minutes),
+        r.status === 'approved' ? '결재완료' : '미결재',
+        r.approvedAt || '',
+        `"${(r.memo || '').replace(/"/g, '""')}"`
+      ].join(','));
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `야근기록_${getTodayStr()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV 파일을 다운로드했습니다.');
+    }
+
+    // 초기화 모달 제어
+    function openResetModal() {
+      const m = document.getElementById('reset-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    function closeResetModal() {
+      const m = document.getElementById('reset-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+    function resetWithSamples() {
+      records = getSampleRecords();
+      saveData();
+      closeResetModal();
+      renderAll();
+      showToast('예시 데이터로 복원되었습니다.');
+    }
+    function clearAllRecords() {
+      records = [];
+      saveData();
+      closeResetModal();
+      renderAll();
+      showToast('모든 기록이 삭제되었습니다.');
+    }
+
+    // 토스트 알림
+    let toastTimer = null;
+    function showToast(msg, type = 'normal') {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl text-white text-sm font-medium shadow-lg transition ${
+        type === 'warn' ? 'bg-amber-600' : 'bg-slate-900'
+      }`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 2800);
+    }
+
+    // 초기 실행
+    window.addEventListener('DOMContentLoaded', () => {
+      loadData();
+      selectCalendarDate(getTodayStr());
+      updateLivePreview();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
